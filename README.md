@@ -194,6 +194,43 @@ penalties. A valid empty accepted-submission response is treated as zero
 submissions. A member without a LeetCode username is still recorded as
 incomplete under the current policy.
 
+### Presentation demo flow
+
+Use the seed data and demo accounts below to show the application quickly and
+consistently in a live presentation.
+
+```bash
+cd codeduel_be
+cp .env.example .env
+npm install
+npm run prisma:generate
+npm run prisma:migrate
+npm run prisma:seed
+npm run dev
+
+cd ../codeduel_fe
+npm install
+npm run dev
+```
+
+Demo credentials:
+
+- `alexdemo` / `Demo123!`
+- `sarahdemo` / `Demo123!`
+- `mikedemo` / `Demo123!`
+
+Suggested demonstration sequence:
+
+1. Log in as `alexdemo` and land on the dashboard.
+2. Highlight the challenge cards, streak summary, and active leaderboard state.
+3. Open a challenge and explain invite-based team management and daily progression.
+4. Show leaderboard ranking and penalty accountability.
+5. Close with the value proposition: daily progress, accountability, and friendly competition for LeetCode practice.
+
+The seed script creates a small active challenge and demo-user histories so the
+app feels populated without requiring manual setup. Keep the presentation flow on
+this scenario rather than discussing backend infrastructure details unless asked.
+
 ### Automated tests
 
 Run `npm test` from `codeduel_be`. Tests use Node's built-in test runner and

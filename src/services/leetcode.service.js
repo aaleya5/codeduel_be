@@ -198,19 +198,36 @@ const fetchUserSubmissions = async (
  * @param {Array} submissions - Raw submissions from LeetCode
  * @returns {Array} Parsed submissions with metadata
  */
-const parseSubmissions = async (submissions) => {
-  // For now, we'll return submissions as-is
-  // In production, you would enrich this data with problem difficulty
-  return submissions.map((sub) => ({
-    id: sub.id,
-    title: sub.title,
-    titleSlug: sub.titleSlug,
-    timestamp: new Date(parseInt(sub.timestamp) * 1000),
-    status: sub.statusDisplay,
-    language: sub.lang,
-    // Difficulty would be fetched from a separate source
-    difficulty: null, // TODO: Implement difficulty fetching
-  }));
+const parseSubmissions = async (submissions, sessionData = null) => {
+  const parsedSubmissions = [];
+
+  for (const sub of submissions) {
+    let difficulty = "Unknown";
+
+    try {
+      const metadata = await fetchProblemMetadata(sub.titleSlug, sessionData);
+      if (metadata && metadata.difficulty) {
+        difficulty = metadata.difficulty;
+      }
+    } catch (error) {
+      logger.warn(
+        `Failed to resolve difficulty for ${sub.titleSlug}:`,
+        error.message
+      );
+    }
+
+    parsedSubmissions.push({
+      id: sub.id,
+      title: sub.title,
+      titleSlug: sub.titleSlug,
+      timestamp: new Date(parseInt(sub.timestamp) * 1000),
+      status: sub.statusDisplay,
+      language: sub.lang,
+      difficulty,
+    });
+  }
+
+  return parsedSubmissions;
 };
 
 /**
@@ -218,7 +235,7 @@ const parseSubmissions = async (submissions) => {
  * @param {string} userId - User ID
  * @returns {string|null} Encrypted session data or null
  */
-const getUserSession = async (userId) => {
+const getUserSessionDetails = async (userId) => {
   const session = await prisma.leetCodeSession.findFirst({
     where: {
       userId,
@@ -230,17 +247,21 @@ const getUserSession = async (userId) => {
     },
   });
 
-  if (session) {
-    // Update last used timestamp
-    await prisma.leetCodeSession.update({
-      where: { id: session.id },
-      data: { lastUsedAt: new Date() },
-    });
-
-    return session.sessionData;
+  if (!session) {
+    return null;
   }
 
-  return null;
+  await prisma.leetCodeSession.update({
+    where: { id: session.id },
+    data: { lastUsedAt: new Date() },
+  });
+
+  return session;
+};
+
+const getUserSession = async (userId) => {
+  const session = await getUserSessionDetails(userId);
+  return session ? session.sessionData : null;
 };
 
 /**
@@ -567,15 +588,19 @@ const enrichSubmissionsWithMetadata = async (
  * @param {string} sessionData - Encrypted session data
  * @returns {Promise<boolean>} True if session is valid
  */
-const validateSession = async (sessionData , leetcodeUsername) => {
+const validateSession = async (sessionData, leetcodeUsername) => {
   try {
+    if (!sessionData || !leetcodeUsername || !String(leetcodeUsername).trim()) {
+      logger.warn("Session validation skipped: missing session data or username");
+      return false;
+    }
+
     const data = await fetchLeetCodeData(
       USER_CALENDAR_QUERY,
       { username: leetcodeUsername, year: new Date().getFullYear() },
       sessionData
     );
-    console.log(data);
-    console.log('tr' , !!data)
+
     return !!data;
   } catch (error) {
     logger.warn("Session validation failed:", error.message);
@@ -674,6 +699,7 @@ module.exports = {
 
   // Session management
   getUserSession,
+  getUserSessionDetails,
   storeUserSession,
   validateSession,
   invalidateUserSession,

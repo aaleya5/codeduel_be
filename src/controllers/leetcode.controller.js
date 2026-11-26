@@ -83,26 +83,32 @@ const storeSession = asyncHandler(async (req, res) => {
 const getSessionStatus = asyncHandler(async (req, res) => {
   const userId = req.user.id;
 
-  const sessionData = await leetcodeService.getUserSession(userId);
+  const sessionRecord = await leetcodeService.getUserSessionDetails(userId);
 
-  if (!sessionData) {
+  if (!sessionRecord) {
     return res.status(200).json({
       success: true,
       data: {
         hasSession: false,
+        expiresAt: null,
         message: "No active session found",
       },
     });
   }
 
-  // Check if session is still valid
-  const isValid = await leetcodeService.validateSession(sessionData);
+  const isValid = await leetcodeService.validateSession(
+    sessionRecord.sessionData,
+    req.user.leetcodeUsername
+  );
 
   res.status(200).json({
     success: true,
     data: {
       hasSession: true,
       isValid,
+      expiresAt: sessionRecord.expiresAt
+        ? new Date(sessionRecord.expiresAt).toISOString()
+        : null,
       message: isValid
         ? "Session is active and valid"
         : "Session exists but may be expired",
